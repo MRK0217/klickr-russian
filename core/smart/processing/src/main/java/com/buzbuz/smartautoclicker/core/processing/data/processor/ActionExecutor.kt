@@ -74,23 +74,35 @@ internal class ActionExecutor(
     }
 
     private suspend fun executeClick(event: Event, click: Click, results: ConditionsResult?) {
+        // Repeated taps are available only for an explicitly selected, fixed screen point.
+        // Condition-detected clicks remain a single action so a stale detection result is
+        // never replayed after the condition has changed.
+        val isFixedUserPosition = click.positionType == Click.PositionType.USER_SELECTED
         val clickPath = when (click.positionType) {
-            Click.PositionType.USER_SELECTED -> {
-                click.position?.let { position ->
-                    Path().apply { moveTo(position) }
-                }
+            Click.PositionType.USER_SELECTED -> click.position?.let { position ->
+                Path().apply { safeMoveTo(position.x, position.y) }
             }
-
-            Click.PositionType.ON_DETECTED_CONDITION ->
-                getOnConditionClickPath(event, click, results)
+            Click.PositionType.ON_DETECTED_CONDITION -> getOnConditionClickPath(event, click, results)
         } ?: return
 
-        val clickGesture = GestureDescription.Builder().buildSingleStroke(
-            clickPath, random.nextLongInOffsetIfNeeded(click.pressDuration!!, RANDOMIZATION_DURATION_MAX_OFFSET_MS)
-        )
+        val repeatCount = if (isFixedUserPosition) {
+            random?.nextInt(MIN_RANDOM_REPEAT_COUNT, MAX_RANDOM_REPEAT_COUNT + 1)
+                ?: MIN_RANDOM_REPEAT_COUNT
+        } else {
+            1
+        }
 
-        withContext(Dispatchers.Main) {
-            androidExecutor.executeGesture(clickGesture)
+        repeat(repeatCount) { index ->
+            val clickGesture = GestureDescription.Builder().buildSingleStroke(
+                clickPath,
+                click.pressDuration!!,
+            )
+
+            withContext(Dispatchers.Main) {
+                androidExecutor.executeGesture(clickGesture)
+            }
+
+            if (index < repeatCount - 1) delay(REPEAT_CLICK_INTERVAL_MS)
         }
     }
 
@@ -244,3 +256,7 @@ private const val INTENT_BROADCAST_DELAY = 100L
 
 private const val RANDOMIZATION_POSITION_MAX_OFFSET_PX = 5
 private const val RANDOMIZATION_DURATION_MAX_OFFSET_MS = 5L
+/** Fixed-position test taps: random count, without coordinate or duration jitter. */
+private const val MIN_RANDOM_REPEAT_COUNT = 1
+private const val MAX_RANDOM_REPEAT_COUNT = 3
+private const val REPEAT_CLICK_INTERVAL_MS = 100L
