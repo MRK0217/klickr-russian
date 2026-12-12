@@ -17,8 +17,8 @@
 -->
 <resources>
 
-    <string name="app_name" translatable="false">Klick\'r</string>
-    <string name="notification_channel_name" translatable="false">Klick\'r</string>
+    <string name="app_name" translatable="false">xrop_click</string>
+    <string name="notification_channel_name" translatable="false">xrop_click</string>
 
     <!-- Application wide texts. -->
     <string name="notification_title">Сценарий: %1$s</string>
